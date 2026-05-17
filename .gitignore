@@ -1,0 +1,16 @@
+# Terraform state and local files
+Terraform/terraform.tfstate
+Terraform/terraform.tfstate.backup
+Terraform/*.tfstate
+terraform.tfstate
+terraform.tfstate.backup
+.terraform/
+
+# Ignore tfvars with secrets
+*.tfvars
+*.tfvars.json
+
+# Environment files
+*.env
+*/.env
+food-delivery-app/.env

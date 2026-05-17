@@ -5,17 +5,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const submitBtn = document.getElementById('submitBtn');
     const successMsg = document.getElementById('successMsg');
 
-    const API_URL = 'http://localhost:5001/api/orders';
+    const API_URL = 'http://food-delivery-alb-1920183676.us-east-1.elb.amazonaws.com/api/orders';
     let itemIdCounter = 0;
 
     function createCartItem() {
         itemIdCounter++;
         const id = itemIdCounter;
-        
+
         const itemDiv = document.createElement('div');
         itemDiv.className = 'cart-item';
         itemDiv.id = `cart-item-${id}`;
-        
+
         itemDiv.innerHTML = `
             <div class="input-group">
                 <label>Item Name</label>
@@ -39,7 +39,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     orderForm.addEventListener('submit', async (e) => {
         e.preventDefault();
-        
+
         const itemElements = cartItems.querySelectorAll('.cart-item');
         if (itemElements.length === 0) {
             alert('Please add at least one item to your cart.');
@@ -67,7 +67,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         try {
             // Execute parallel requests for all items
-            const requests = payloads.map(payload => 
+            const requests = payloads.map(payload =>
                 fetch(API_URL, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -76,7 +76,7 @@ document.addEventListener('DOMContentLoaded', () => {
             );
 
             const responses = await Promise.all(requests);
-            
+
             // Check for failures
             const failed = responses.some(res => !res.ok);
             if (failed) throw new Error('One or more items failed to submit.');

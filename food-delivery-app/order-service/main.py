@@ -2,12 +2,12 @@ import os
 import time
 import json
 import psycopg2
-import pika
+import boto3  # Swapped pika for boto3
 from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-app = FastAPI(title="Order Service")
+app = FastAPI(title="Order Service - AWS Production")
 
 # Configure CORS
 app.add_middleware(
@@ -26,31 +26,24 @@ class OrderCreate(BaseModel):
     customer_phone: str = "Unknown"
     batch_id: str = "legacy"
 
+# AWS SQS Client Configuration
+# Boto3 automatically finds credentials from the ECS Task Role
+AWS_REGION = os.getenv("AWS_REGION", "us-east-1")
+SQS_QUEUE_URL = os.getenv("SQS_QUEUE_URL")
+sqs_client = boto3.client("sqs", region_name=AWS_REGION)
+
 def get_db_connection():
     return psycopg2.connect(
-        host=os.getenv("DB_HOST", "database"),
+        host=os.getenv("DB_HOST"), # Points to Aurora Endpoint
         port=os.getenv("DB_PORT", "5432"),
         user=os.getenv("DB_USER", "admin_user"),
-        password=os.getenv("DB_PASSWORD", "secure_password_99"),
+        password=os.getenv("DB_PASSWORD"),
         dbname=os.getenv("DB_NAME", "delivery_db")
     )
 
-def get_rabbitmq_connection():
-    credentials = pika.PlainCredentials(
-        os.getenv("RABBITMQ_USER", "guest"),
-        os.getenv("RABBITMQ_PASSWORD", "guest")
-    )
-    parameters = pika.ConnectionParameters(
-        host=os.getenv("RABBITMQ_HOST", "rabbitmq"),
-        port=int(os.getenv("RABBITMQ_PORT", "5672")),
-        credentials=credentials
-    )
-    return pika.BlockingConnection(parameters)
-
 @app.on_event("startup")
 def startup_event():
-    # Database connection retry loop
-    max_retries = 10
+    max_retries = 15 # Increased for Aurora warm-up
     retries = 0
     db_conn = None
     
@@ -58,51 +51,37 @@ def startup_event():
         try:
             db_conn = get_db_connection()
             break
-        except psycopg2.OperationalError as e:
+        except psycopg2.OperationalError:
             retries += 1
-            print(f"Database not ready. Retrying in 5 seconds... ({retries}/{max_retries})")
-            time.sleep(5)
+            print(f"Aurora not ready... ({retries}/{max_retries})")
+            time.sleep(10)
             
     if not db_conn:
-        raise Exception("Could not connect to the database after 10 retries.")
+        raise Exception("Failed to connect to Aurora.")
         
-    print("Successfully connected to the database.")
-    
-    # Create orders table if it doesn't exist
     try:
         with db_conn.cursor() as cursor:
+            # Table & Migration Logic
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS orders (
                     id SERIAL PRIMARY KEY,
                     item VARCHAR NOT NULL,
                     quantity INT NOT NULL,
-                    status VARCHAR DEFAULT 'Pending'
+                    status VARCHAR DEFAULT 'Pending',
+                    batch_id VARCHAR DEFAULT 'legacy',
+                    customer_name VARCHAR DEFAULT 'Unknown',
+                    customer_phone VARCHAR DEFAULT 'Unknown'
                 )
             """)
             db_conn.commit()
-            print("Orders table verified/created.")
-            
-            try:
-                cursor.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS batch_id VARCHAR DEFAULT 'legacy'")
-                cursor.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_name VARCHAR DEFAULT 'Unknown'")
-                cursor.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_phone VARCHAR DEFAULT 'Unknown'")
-                db_conn.commit()
-                print("Database schema migrated for Bulk Orders.")
-            except Exception as e:
-                db_conn.rollback()
-                print(f"Migration error: {e}")
-    except Exception as e:
-        db_conn.rollback()
-        raise e
     finally:
         db_conn.close()
 
 @app.post("/api/orders", status_code=status.HTTP_201_CREATED)
 def create_order(order: OrderCreate):
     db_conn = None
-    rmq_conn = None
     try:
-        # Insert into database
+        # 1. Insert into Aurora PostgreSQL
         db_conn = get_db_connection()
         with db_conn.cursor() as cursor:
             cursor.execute(
@@ -112,47 +91,25 @@ def create_order(order: OrderCreate):
             order_id = cursor.fetchone()[0]
             db_conn.commit()
             
-        # Publish to RabbitMQ
-        rmq_conn = get_rabbitmq_connection()
-        channel = rmq_conn.channel()
-        channel.queue_declare(queue='order_queue', durable=True)
-        
+        # 2. Publish to Amazon SQS
         payload = {
             "id": order_id,
             "item": order.item,
             "quantity": order.quantity
         }
         
-        channel.basic_publish(
-            exchange='',
-            routing_key='order_queue',
-            body=json.dumps(payload),
-            properties=pika.BasicProperties(
-                delivery_mode=pika.spec.PERSISTENT_DELIVERY_MODE
-            )
+        sqs_client.send_message(
+            QueueUrl=SQS_QUEUE_URL,
+            MessageBody=json.dumps(payload)
         )
         
-        return {
-            "message": "Order created successfully",
-            "order": {
-                "id": order_id,
-                "item": order.item,
-                "quantity": order.quantity,
-                "status": "Pending",
-                "batch_id": order.batch_id,
-                "customer_name": order.customer_name,
-                "customer_phone": order.customer_phone
-            }
-        }
+        return {"message": "Order created & SQS event sent", "id": order_id}
+        
     except Exception as e:
-        if db_conn:
-            db_conn.rollback()
+        if db_conn: db_conn.rollback()
         raise HTTPException(status_code=500, detail=str(e))
     finally:
-        if db_conn:
-            db_conn.close()
-        if rmq_conn:
-            rmq_conn.close()
+        if db_conn: db_conn.close()
 
 @app.get("/api/orders")
 def get_orders():
@@ -162,22 +119,11 @@ def get_orders():
         with db_conn.cursor() as cursor:
             cursor.execute("SELECT id, item, quantity, status, batch_id, customer_name, customer_phone FROM orders ORDER BY id DESC")
             rows = cursor.fetchall()
-            
-            orders = [
-                {
-                    "id": row[0],
-                    "item": row[1],
-                    "quantity": row[2],
-                    "status": row[3],
-                    "batch_id": row[4],
-                    "customer_name": row[5],
-                    "customer_phone": row[6]
-                }
-                for row in rows
+            return [
+                {"id": r[0], "item": r[1], "quantity": r[2], "status": r[3], "batch_id": r[4], "customer_name": r[5], "customer_phone": r[6]}
+                for r in rows
             ]
-            return orders
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
     finally:
-        if db_conn:
-            db_conn.close()
+        if db_conn: db_conn.close()

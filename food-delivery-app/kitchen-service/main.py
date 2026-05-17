@@ -2,14 +2,19 @@ import os
 import time
 import json
 import psycopg2
-import pika
+import boto3  # Swapped pika for boto3
+
+# AWS SQS Configuration
+AWS_REGION = os.getenv("AWS_REGION", "us-east-1")
+SQS_QUEUE_URL = os.getenv("SQS_QUEUE_URL")
+sqs_client = boto3.client("sqs", region_name=AWS_REGION)
 
 def get_db_connection():
     return psycopg2.connect(
-        host=os.getenv("DB_HOST", "database"),
+        host=os.getenv("DB_HOST"), # Points to Aurora Endpoint from Terraform
         port=os.getenv("DB_PORT", "5432"),
         user=os.getenv("DB_USER", "admin_user"),
-        password=os.getenv("DB_PASSWORD", "secure_password_99"),
+        password=os.getenv("DB_PASSWORD"),
         dbname=os.getenv("DB_NAME", "delivery_db")
     )
 
@@ -31,71 +36,62 @@ def update_order_status(order_id, status):
         if db_conn:
             db_conn.close()
 
-def callback(ch, method, properties, body):
+def process_order(message):
     try:
-        payload = json.loads(body)
-        order_id = payload.get("id")
-        item = payload.get("item")
+        body = json.loads(message['Body'])
+        receipt_handle = message['ReceiptHandle']
+        order_id = body.get("id")
+        item = body.get("item")
         
-        print(f"[x] Received order #{order_id} for {item}")
+        print(f"[🍳 Kitchen] Received order #{order_id} for {item}")
         
-        # 1. Instantly update to Cooking
-        print(f"[*] Updating order #{order_id} status to 'Cooking'...")
+        # 1. Update to Cooking
         update_order_status(order_id, "Cooking")
+        print(f"[*] Order #{order_id} is now COOKING.")
         
         # 2. Simulate physical food preparation
-        print(f"[*] Preparing food for order #{order_id}... (6 seconds)")
         time.sleep(6)
         
         # 3. Update to Ready For Pickup
-        print(f"[*] Updating order #{order_id} status to 'Ready For Pickup'...")
         update_order_status(order_id, "Ready For Pickup")
-        print(f"[x] Order #{order_id} is completed.")
+        print(f"[*] Order #{order_id} is READY.")
         
-        # 4. Acknowledge message
-        ch.basic_ack(delivery_tag=method.delivery_tag)
+        # 4. DELETE message from SQS (Acknowledging it's done)
+        sqs_client.delete_message(
+            QueueUrl=SQS_QUEUE_URL,
+            ReceiptHandle=receipt_handle
+        )
+        print(f"[✅] Order #{order_id} cleared from queue.")
+
     except Exception as e:
         print(f"[!] Error processing message: {e}")
-        # In a real app, you might want to reject/requeue on specific failures
 
 def main():
-    print("Kitchen Service Booting up...")
-    print("Sleeping for 12 seconds to wait for RabbitMQ/Postgres...")
-    time.sleep(12)
+    print("Kitchen Service (AWS Worker) Booting up...")
+    # Aurora and SQS are managed, but we wait a moment for internal networking
+    time.sleep(10)
     
-    # Setup RabbitMQ Connection
-    print("Connecting to RabbitMQ...")
-    credentials = pika.PlainCredentials(
-        os.getenv("RABBITMQ_USER", "guest"),
-        os.getenv("RABBITMQ_PASSWORD", "guest")
-    )
-    parameters = pika.ConnectionParameters(
-        host=os.getenv("RABBITMQ_HOST", "rabbitmq"),
-        port=int(os.getenv("RABBITMQ_PORT", "5672")),
-        credentials=credentials
-    )
+    print(f" [*] Monitoring SQS Queue: {SQS_QUEUE_URL}")
     
-    # Try connecting with basic retry
-    for _ in range(5):
+    while True:
         try:
-            rmq_conn = pika.BlockingConnection(parameters)
-            break
-        except pika.exceptions.AMQPConnectionError:
-            print("RabbitMQ not ready. Retrying in 5 seconds...")
-            time.sleep(5)
-    else:
-        raise Exception("Could not connect to RabbitMQ.")
-
-    channel = rmq_conn.channel()
-    channel.queue_declare(queue='order_queue', durable=True)
-    
-    # Ensures fair dispatching (one message at a time to the worker)
-    channel.basic_qos(prefetch_count=1)
-    
-    channel.basic_consume(queue='order_queue', on_message_callback=callback)
-    
-    print(" [*] Waiting for orders. To exit press CTRL+C")
-    channel.start_consuming()
+            # Long polling from SQS
+            response = sqs_client.receive_message(
+                QueueUrl=SQS_QUEUE_URL,
+                MaxNumberOfMessages=1,
+                WaitTimeSeconds=20  # Efficient polling
+            )
+            
+            if 'Messages' in response:
+                for message in response['Messages']:
+                    process_order(message)
+            else:
+                # No messages? Loop continues and waits again due to WaitTimeSeconds
+                pass
+                
+        except Exception as e:
+            print(f"SQS Polling Error: {e}")
+            time.sleep(5) # Brief pause before retrying on error
 
 if __name__ == '__main__':
     main()
