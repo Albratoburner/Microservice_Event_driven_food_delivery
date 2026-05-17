@@ -22,6 +22,9 @@ app.add_middleware(
 class OrderCreate(BaseModel):
     item: str
     quantity: int
+    customer_name: str = "Unknown"
+    customer_phone: str = "Unknown"
+    batch_id: str = "legacy"
 
 def get_db_connection():
     return psycopg2.connect(
@@ -78,6 +81,16 @@ def startup_event():
             """)
             db_conn.commit()
             print("Orders table verified/created.")
+            
+            try:
+                cursor.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS batch_id VARCHAR DEFAULT 'legacy'")
+                cursor.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_name VARCHAR DEFAULT 'Unknown'")
+                cursor.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_phone VARCHAR DEFAULT 'Unknown'")
+                db_conn.commit()
+                print("Database schema migrated for Bulk Orders.")
+            except Exception as e:
+                db_conn.rollback()
+                print(f"Migration error: {e}")
     except Exception as e:
         db_conn.rollback()
         raise e
@@ -93,8 +106,8 @@ def create_order(order: OrderCreate):
         db_conn = get_db_connection()
         with db_conn.cursor() as cursor:
             cursor.execute(
-                "INSERT INTO orders (item, quantity, status) VALUES (%s, %s, %s) RETURNING id",
-                (order.item, order.quantity, 'Pending')
+                "INSERT INTO orders (item, quantity, status, batch_id, customer_name, customer_phone) VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
+                (order.item, order.quantity, 'Pending', order.batch_id, order.customer_name, order.customer_phone)
             )
             order_id = cursor.fetchone()[0]
             db_conn.commit()
@@ -125,7 +138,10 @@ def create_order(order: OrderCreate):
                 "id": order_id,
                 "item": order.item,
                 "quantity": order.quantity,
-                "status": "Pending"
+                "status": "Pending",
+                "batch_id": order.batch_id,
+                "customer_name": order.customer_name,
+                "customer_phone": order.customer_phone
             }
         }
     except Exception as e:
@@ -137,3 +153,31 @@ def create_order(order: OrderCreate):
             db_conn.close()
         if rmq_conn:
             rmq_conn.close()
+
+@app.get("/api/orders")
+def get_orders():
+    db_conn = None
+    try:
+        db_conn = get_db_connection()
+        with db_conn.cursor() as cursor:
+            cursor.execute("SELECT id, item, quantity, status, batch_id, customer_name, customer_phone FROM orders ORDER BY id DESC")
+            rows = cursor.fetchall()
+            
+            orders = [
+                {
+                    "id": row[0],
+                    "item": row[1],
+                    "quantity": row[2],
+                    "status": row[3],
+                    "batch_id": row[4],
+                    "customer_name": row[5],
+                    "customer_phone": row[6]
+                }
+                for row in rows
+            ]
+            return orders
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    finally:
+        if db_conn:
+            db_conn.close()

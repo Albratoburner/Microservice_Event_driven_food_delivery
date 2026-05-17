@@ -3,165 +3,252 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Live Kitchen Tracker</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <title>Place Order | Kitchen Tracker</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
     <style>
+        /* Shared variables and body styling */
         :root {
-            --bg-color: #0f172a;
-            --card-bg: rgba(30, 41, 59, 0.7);
+            --bg-base: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.6);
+            --card-border: rgba(255, 255, 255, 0.08);
             --primary: #3b82f6;
-            --primary-hover: #2563eb;
+            --primary-glow: rgba(59, 130, 246, 0.5);
             --text-main: #f8fafc;
             --text-muted: #94a3b8;
             --accent: #10b981;
+            --danger: #ef4444;
         }
+        
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
         body {
-            font-family: 'Inter', sans-serif;
-            background-color: var(--bg-color);
+            font-family: 'Outfit', sans-serif;
+            background: linear-gradient(-45deg, #0f172a, #1e1b4b, #172554, #064e3b);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
             color: var(--text-main);
             margin: 0;
             display: flex;
-            justify-content: center;
-            align-items: flex-start;
+            flex-direction: column;
+            align-items: center;
             min-height: 100vh;
             padding: 2rem;
-            background-image: radial-gradient(circle at top right, rgba(59, 130, 246, 0.15), transparent 40%),
-                              radial-gradient(circle at bottom left, rgba(16, 185, 129, 0.15), transparent 40%);
+            box-sizing: border-box;
         }
+
+        .nav-bar {
+            width: 100%;
+            max-width: 700px;
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 1.5rem;
+        }
+
+        .nav-link {
+            color: var(--primary);
+            text-decoration: none;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: rgba(59, 130, 246, 0.1);
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            transition: all 0.2s;
+        }
+        .nav-link:hover { background: rgba(59, 130, 246, 0.2); }
+
         .container {
             width: 100%;
-            max-width: 600px;
+            max-width: 700px;
+        }
+
+        .card {
             background: var(--card-bg);
-            border-radius: 16px;
-            padding: 2rem;
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
-            backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+            padding: 2.5rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--card-border);
+            position: relative;
         }
-        h1 {
-            text-align: center;
-            margin-bottom: 2rem;
-            font-weight: 600;
-            font-size: 1.75rem;
-            letter-spacing: -0.025em;
-        }
-        form {
+
+        .header-title {
             display: flex;
-            flex-direction: column;
-            gap: 1.25rem;
+            align-items: center;
+            gap: 0.75rem;
             margin-bottom: 2rem;
         }
-        .input-group {
+
+        .header-title i {
+            color: var(--primary);
+            font-size: 2rem;
+            filter: drop-shadow(0 0 10px var(--primary-glow));
+        }
+
+        h1 { margin: 0; font-weight: 700; font-size: 1.8rem; }
+
+        .cart-items {
             display: flex;
             flex-direction: column;
-            gap: 0.5rem;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
         }
-        label {
-            font-size: 0.875rem;
-            color: var(--text-muted);
-            font-weight: 600;
+
+        .cart-item {
+            display: grid;
+            grid-template-columns: 2fr 1fr auto;
+            gap: 1rem;
+            align-items: center;
+            background: rgba(15, 23, 42, 0.4);
+            padding: 1rem;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            animation: slideIn 0.3s ease-out;
         }
-        input, select {
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-10px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .input-group { display: flex; flex-direction: column; gap: 0.25rem; }
+        label { font-size: 0.8rem; color: var(--text-muted); font-weight: 500; }
+        
+        input {
             background: rgba(15, 23, 42, 0.6);
             border: 1px solid rgba(255, 255, 255, 0.1);
             color: var(--text-main);
             padding: 0.75rem 1rem;
             border-radius: 8px;
             font-size: 1rem;
-            transition: all 0.2s ease;
-            font-family: 'Inter', sans-serif;
+            font-family: 'Outfit', sans-serif;
+            transition: all 0.3s;
         }
-        input:focus, select:focus {
+        input:focus {
             outline: none;
             border-color: var(--primary);
-            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.2);
         }
-        button {
-            background-color: var(--primary);
+
+        .remove-btn {
+            background: rgba(239, 68, 68, 0.1);
+            color: var(--danger);
+            border: none;
+            padding: 0.75rem;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            margin-top: 1.2rem; /* align with inputs */
+        }
+        .remove-btn:hover { background: rgba(239, 68, 68, 0.2); }
+
+        .add-item-btn {
+            background: transparent;
+            color: var(--text-main);
+            border: 1px dashed rgba(255, 255, 255, 0.2);
+            padding: 1rem;
+            border-radius: 12px;
+            width: 100%;
+            cursor: pointer;
+            font-weight: 500;
+            font-family: 'Outfit', sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            transition: all 0.2s;
+            margin-bottom: 2rem;
+        }
+        .add-item-btn:hover { background: rgba(255, 255, 255, 0.05); border-color: rgba(255,255,255,0.4); }
+
+        .submit-btn {
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
             color: white;
             border: none;
-            padding: 0.875rem;
-            border-radius: 8px;
-            font-size: 1rem;
+            padding: 1rem;
+            border-radius: 12px;
+            font-size: 1.1rem;
             font-weight: 600;
+            width: 100%;
             cursor: pointer;
-            transition: background-color 0.2s ease;
-            margin-top: 0.5rem;
-        }
-        button:hover {
-            background-color: var(--primary-hover);
-        }
-        .logs-section {
-            border-top: 1px solid rgba(255, 255, 255, 0.1);
-            padding-top: 2rem;
-        }
-        .logs-section h2 {
-            font-size: 1.25rem;
-            margin-bottom: 1rem;
-        }
-        #orderLogs {
-            list-style: none;
-            padding: 0;
-            margin: 0;
             display: flex;
-            flex-direction: column;
-            gap: 0.75rem;
+            justify-content: center;
+            align-items: center;
+            gap: 0.5rem;
+            box-shadow: 0 10px 20px -10px rgba(59, 130, 246, 0.5);
+            transition: transform 0.2s, box-shadow 0.2s;
         }
-        #orderLogs li {
-            background: rgba(15, 23, 42, 0.5);
-            border: 1px solid rgba(255, 255, 255, 0.05);
+        .submit-btn:hover { transform: translateY(-2px); box-shadow: 0 15px 25px -10px rgba(59, 130, 246, 0.7); }
+        .submit-btn:disabled { opacity: 0.7; cursor: not-allowed; transform: none; }
+        
+        .success-msg {
+            display: none;
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--accent);
             padding: 1rem;
             border-radius: 8px;
-            animation: slideIn 0.3s ease-out forwards;
-            display: flex;
-            flex-direction: column;
-            gap: 0.25rem;
-        }
-        .log-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        .log-id {
-            font-weight: 600;
-            color: var(--primary);
-        }
-        .log-status {
-            font-size: 0.875rem;
-            background: rgba(16, 185, 129, 0.2);
-            color: var(--accent);
-            padding: 0.25rem 0.5rem;
-            border-radius: 4px;
-            font-weight: 600;
-        }
-        @keyframes slideIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
+            margin-bottom: 1.5rem;
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            text-align: center;
+            font-weight: 500;
         }
     </style>
 </head>
 <body>
+    <div class="nav-bar">
+        <a href="dashboard.html" class="nav-link">
+            <i class="ph-bold ph-monitor"></i> View Kitchen Dashboard
+        </a>
+    </div>
+    
     <div class="container">
-        <h1>Live Kitchen Tracker</h1>
-        <form id="orderForm">
-            <div class="input-group">
-                <label for="itemName">Item Name</label>
-                <input type="text" id="itemName" name="itemName" placeholder="e.g. Margherita Pizza" required>
+        <div class="card">
+            <div class="header-title">
+                <i class="ph-fill ph-storefront"></i>
+                <h1>Place Order</h1>
             </div>
-            <div class="input-group">
-                <label for="quantity">Quantity</label>
-                <input type="number" id="quantity" name="quantity" min="1" max="100" value="1" required>
+            
+            <div class="success-msg" id="successMsg">
+                <i class="ph-bold ph-check-circle"></i> Orders placed successfully!
             </div>
-            <button type="submit">Place Order</button>
-        </form>
-        
-        <div class="logs-section">
-            <h2>Order Logs</h2>
-            <ul id="orderLogs">
-                <!-- Logs will appear here -->
-            </ul>
+
+            <form id="orderForm">
+                <div class="customer-info" style="display: flex; gap: 1rem; margin-bottom: 1.5rem; background: rgba(255,255,255,0.02); padding: 1.5rem; border-radius: 16px; border: 1px solid rgba(255,255,255,0.05);">
+                    <div class="input-group" style="flex: 1;">
+                        <label for="customerName">Customer Name</label>
+                        <input type="text" id="customerName" required placeholder="e.g. Alice">
+                    </div>
+                    <div class="input-group" style="flex: 1;">
+                        <label for="customerPhone">Phone Number</label>
+                        <input type="tel" id="customerPhone" required placeholder="e.g. 555-0199">
+                    </div>
+                </div>
+
+                <div class="cart-items" id="cartItems">
+                    <!-- Dynamic cart items will be injected here -->
+                </div>
+                
+                <button type="button" class="add-item-btn" id="addItemBtn">
+                    <i class="ph-bold ph-plus"></i> Add Another Item
+                </button>
+
+                <button type="submit" class="submit-btn" id="submitBtn">
+                    <span>Submit Order</span>
+                    <i class="ph-bold ph-paper-plane-right"></i>
+                </button>
+            </form>
         </div>
     </div>
-    <script src="script.js"></script>
+    <script src="order.js"></script>
 </body>
 </html>

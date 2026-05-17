@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kitchen Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <style>
+        :root {
+            --bg-base: #0f172a; --card-bg: rgba(30, 41, 59, 0.6); --card-border: rgba(255, 255, 255, 0.08);
+            --primary: #3b82f6; --primary-glow: rgba(59, 130, 246, 0.5); --text-main: #f8fafc; --text-muted: #94a3b8; --accent: #10b981; --warning: #f59e0b;
+        }
+        @keyframes gradientBG { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: linear-gradient(-45deg, #0f172a, #1e1b4b, #172554, #064e3b);
+            background-size: 400% 400%; animation: gradientBG 15s ease infinite; color: var(--text-main);
+            margin: 0; padding: 2rem; box-sizing: border-box; min-height: 100vh;
+        }
+        
+        .nav-bar { width: 100%; max-width: 1000px; margin: 0 auto 1.5rem auto; display: flex; justify-content: flex-start; }
+        .nav-link { color: var(--primary); text-decoration: none; font-weight: 600; display: flex; align-items: center; gap: 0.5rem; background: rgba(59, 130, 246, 0.1); padding: 0.5rem 1rem; border-radius: 8px; transition: all 0.2s; }
+        .nav-link:hover { background: rgba(59, 130, 246, 0.2); }
+
+        .container { width: 100%; max-width: 1000px; margin: 0 auto; }
+        .card { background: var(--card-bg); border-radius: 24px; padding: 2.5rem; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); backdrop-filter: blur(20px); border: 1px solid var(--card-border); }
+        
+        h2 { font-size: 1.8rem; display: flex; align-items: center; gap: 0.75rem; margin: 0 0 2rem 0; font-weight: 700; }
+        
+        .live-dot { width: 12px; height: 12px; background-color: #ef4444; border-radius: 50%; box-shadow: 0 0 10px #ef4444; animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); } 70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); } 100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } }
+
+        .dashboard { display: flex; flex-direction: column; gap: 2rem; }
+        
+        .batch-card {
+            background: rgba(15, 23, 42, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 20px;
+            padding: 1.5rem;
+            animation: slideUp 0.4s forwards;
+            opacity: 0;
+        }
+
+        .batch-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 1.5rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px dashed rgba(255, 255, 255, 0.1);
+        }
+
+        .batch-customer { display: flex; align-items: center; gap: 1rem; }
+        .batch-customer i { font-size: 2.5rem; color: var(--primary); filter: drop-shadow(0 0 10px var(--primary-glow)); }
+        .batch-customer h3 { margin: 0 0 0.25rem 0; font-size: 1.2rem; color: white; }
+        .batch-phone { font-size: 0.9rem; color: var(--text-muted); display: flex; align-items: center; gap: 0.25rem; }
+        .batch-id-badge { background: rgba(255,255,255,0.05); padding: 0.25rem 0.75rem; border-radius: 8px; font-size: 0.8rem; color: var(--text-muted); font-family: monospace; }
+        .batch-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
+        
+        .order-card { background: linear-gradient(145deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.01) 100%); border: 1px solid rgba(255, 255, 255, 0.05); padding: 1.5rem; border-radius: 16px; display: flex; justify-content: space-between; align-items: center; transition: all 0.3s; position: relative; overflow: hidden; opacity: 0; animation: slideUp 0.4s forwards; }
+        .order-card:hover { transform: translateY(-4px) scale(1.01); border-color: rgba(255, 255, 255, 0.15); box-shadow: 0 10px 30px -10px rgba(0,0,0,0.5); }
+        .order-info { display: flex; flex-direction: column; gap: 0.35rem; z-index: 1; }
+        .order-id { font-weight: 700; color: #94a3b8; font-size: 0.9rem; letter-spacing: 0.05em; }
+        .order-item { font-size: 1.25rem; font-weight: 600; color: white; }
+        .order-qty { font-size: 0.9rem; color: var(--text-muted); display: flex; align-items: center; gap: 0.35rem; }
+        .status-badge { font-size: 0.9rem; padding: 0.5rem 1rem; border-radius: 30px; font-weight: 600; display: flex; align-items: center; gap: 0.5rem; z-index: 1; }
+        .status-pending { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.2); }
+        .status-cooking { background: rgba(245, 158, 11, 0.15); color: var(--warning); border: 1px solid rgba(245, 158, 11, 0.3); box-shadow: 0 0 20px rgba(245, 158, 11, 0.1); }
+        .status-cooking i { animation: spin 3s linear infinite; }
+        .status-ready { background: rgba(16, 185, 129, 0.15); color: var(--accent); border: 1px solid rgba(16, 185, 129, 0.3); box-shadow: 0 0 20px rgba(16, 185, 129, 0.2); }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+        .empty-state { text-align: center; color: var(--text-muted); padding: 4rem 0; display: flex; flex-direction: column; align-items: center; gap: 1rem; }
+        .empty-state i { font-size: 3rem; opacity: 0.5; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .order-card.is-cooking::after { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 150px; background: radial-gradient(circle at right, rgba(245, 158, 11, 0.1), transparent); z-index: 0; }
+        .order-card.is-ready::after { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 150px; background: radial-gradient(circle at right, rgba(16, 185, 129, 0.15), transparent); z-index: 0; }
+    </style>
+</head>
+<body>
+    <div class="nav-bar">
+        <a href="index.html" class="nav-link">
+            <i class="ph-bold ph-arrow-left"></i> Back to Ordering
+        </a>
+    </div>
+
+    <div class="container">
+        <div class="card">
+            <h2>
+                <span class="live-dot"></span>
+                Live Kitchen Dashboard
+            </h2>
+            <div id="dashboard" class="dashboard">
+                <div class="empty-state">
+                    <i class="ph ph-receipt"></i>
+                    <span>Connecting to Kitchen...</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="dashboard.js"></script>
+</body>
+</html>
