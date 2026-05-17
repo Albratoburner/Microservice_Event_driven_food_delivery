@@ -6,8 +6,8 @@ services:
     ports:
       - "5432:5432"
     environment:
-      POSTGRES_USER: admin_user
-      POSTGRES_PASSWORD: secure_password_99
+      POSTGRES_USER: ${POSTGRES_USER:-admin_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: delivery_db
     volumes:
       - db_volume_data:/var/lib/postgresql/data
@@ -21,8 +21,8 @@ services:
       - "5672:5672"
       - "15672:15672"
     environment:
-      RABBITMQ_DEFAULT_USER: guest
-      RABBITMQ_DEFAULT_PASS: guest
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
     networks:
       - delivery_network
 
@@ -35,13 +35,13 @@ services:
     environment:
       - DB_HOST=database
       - DB_PORT=5432
-      - DB_USER=admin_user
-      - DB_PASSWORD=secure_password_99
+      - DB_USER=${DB_USER:-admin_user}
+      - DB_PASSWORD=${DB_PASSWORD}
       - DB_NAME=delivery_db
       - RABBITMQ_HOST=rabbitmq
       - RABBITMQ_PORT=5672
-      - RABBITMQ_USER=guest
-      - RABBITMQ_PASSWORD=guest
+      - RABBITMQ_USER=${RABBITMQ_USER:-guest}
+      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}
     depends_on:
       - database
       - rabbitmq
@@ -55,13 +55,13 @@ services:
     environment:
       - DB_HOST=database
       - DB_PORT=5432
-      - DB_USER=admin_user
-      - DB_PASSWORD=secure_password_99
+      - DB_USER=${DB_USER:-admin_user}
+      - DB_PASSWORD=${DB_PASSWORD}
       - DB_NAME=delivery_db
       - RABBITMQ_HOST=rabbitmq
       - RABBITMQ_PORT=5672
-      - RABBITMQ_USER=guest
-      - RABBITMQ_PASSWORD=guest
+      - RABBITMQ_USER=${RABBITMQ_USER:-guest}
+      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}
     depends_on:
       - database
       - rabbitmq
