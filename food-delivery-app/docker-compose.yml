@@ -1,0 +1,88 @@
+version: '3.8'
+
+services:
+  database:
+    image: postgres:15-alpine
+    container_name: delivery_db
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: admin_user
+      POSTGRES_PASSWORD: secure_password_99
+      POSTGRES_DB: delivery_db
+    volumes:
+      - db_volume_data:/var/lib/postgresql/data
+    networks:
+      - delivery_network
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: delivery_rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    networks:
+      - delivery_network
+
+  order-service:
+    build:
+      context: ./order-service
+    container_name: delivery_order_service
+    ports:
+      - "5001:5001"
+    environment:
+      - DB_HOST=database
+      - DB_PORT=5432
+      - DB_USER=admin_user
+      - DB_PASSWORD=secure_password_99
+      - DB_NAME=delivery_db
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASSWORD=guest
+    depends_on:
+      - database
+      - rabbitmq
+    networks:
+      - delivery_network
+
+  kitchen-service:
+    build:
+      context: ./kitchen-service
+    container_name: delivery_kitchen_service
+    environment:
+      - DB_HOST=database
+      - DB_PORT=5432
+      - DB_USER=admin_user
+      - DB_PASSWORD=secure_password_99
+      - DB_NAME=delivery_db
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=guest
+      - RABBITMQ_PASSWORD=guest
+    depends_on:
+      - database
+      - rabbitmq
+    networks:
+      - delivery_network
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: delivery_frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - order-service
+    networks:
+      - delivery_network
+
+volumes:
+  db_volume_data:
+
+networks:
+  delivery_network:
+    driver: bridge
