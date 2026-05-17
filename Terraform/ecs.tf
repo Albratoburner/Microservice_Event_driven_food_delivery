@@ -81,7 +81,7 @@ resource "aws_ecs_task_definition" "order_service" {
 
   container_definitions = jsonencode([{
     name  = "order-service"
-    image = "637675605387.dkr.ecr.us-east-1.amazonaws.com/order-service:latest"
+    image = var.order_image
     portMappings = [{ containerPort = 5001 }]
     logConfiguration = {
       logDriver = "awslogs"
@@ -113,7 +113,7 @@ resource "aws_ecs_task_definition" "kitchen_service" {
 
   container_definitions = jsonencode([{
     name  = "kitchen-service"
-    image = "637675605387.dkr.ecr.us-east-1.amazonaws.com/kitchen-service:latest"
+    image = var.kitchen_image
     logConfiguration = {
       logDriver = "awslogs"
       options = {
