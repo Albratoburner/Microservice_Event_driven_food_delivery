@@ -1,6 +1,6 @@
 document.addEventListener('DOMContentLoaded', () => {
     const dashboard = document.getElementById('dashboard');
-    const API_URL = 'http://localhost:5001/api/orders';
+    const API_URL = 'http://food-delivery-alb-1920183676.us-east-1.elb.amazonaws.com/api/orders';
 
     async function fetchOrders() {
         try {
@@ -56,7 +56,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         let newHTML = '';
-        
+
         batchOrder.forEach((batchId, bIndex) => {
             const group = grouped[batchId];
             const batchAnimDelay = Math.min(bIndex * 0.1, 0.5);
@@ -99,7 +99,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
             `;
         });
-        
+
         dashboard.innerHTML = newHTML;
     }
 

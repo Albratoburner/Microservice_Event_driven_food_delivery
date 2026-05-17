@@ -1,0 +1,2 @@
+# Example terraform.tfvars (DO NOT commit real secrets)
+db_password = "<PUT_SECURE_PASSWORD_HERE>"
