@@ -11,6 +11,9 @@ A production-ready, cloud-native food delivery system built using a decoupled th
 - Database: Amazon Aurora Serverless v2 (PostgreSQL)
 - Observability: Amazon CloudWatch for centralized logging and monitoring
 
+  <img width="1536" height="1024" alt="archfinal" src="https://github.com/user-attachments/assets/6f9f2d6a-28a9-4ab3-907d-19eead9c0fa9" />
+
+
 ## Tech Stack
 
 - Cloud Provider: AWS
